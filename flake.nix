@@ -11,17 +11,17 @@
       let
         pkgs = import nixpkgs { inherit system; };
         hsPkgs = pkgs.haskellPackages;
+        hlib = pkgs.haskell.lib.compose;
 
         # Shared API package — the ABI contract
-        # Built ONCE. Both plugin and host depend on this exact derivation.
         pluginApi = hsPkgs.callCabal2nix "plugin-api" ./shared {};
 
-        # Plugin — depends on shared API, produces .so via foreign-library
-        plugin = hsPkgs.callCabal2nix "example-plugin" ./plugin {
-          plugin-api = pluginApi;
-        };
+        # Plugin — callCabal2nix doesn't parse foreign-library deps,
+        # so we override to add plugin-api manually
+        pluginBase = hsPkgs.callCabal2nix "example-plugin" ./plugin {};
+        plugin = hlib.addBuildDepend pluginApi pluginBase;
 
-        # Host — depends on shared API, loads plugins via dlopen
+        # Host — depends on shared API
         host = hsPkgs.callCabal2nix "plugin-host" ./host {
           plugin-api = pluginApi;
         };
@@ -35,7 +35,7 @@
           buildInputs = with pkgs; [
             hsPkgs.ghc
             cabal-install
-            binutils  # nm
+            binutils
           ];
         };
       });

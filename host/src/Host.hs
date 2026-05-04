@@ -4,7 +4,7 @@ import Control.Exception (SomeException, evaluate, try)
 import Control.Monad (forM_, when)
 import Foreign.StablePtr
 import Foreign.C.Types
-import Foreign.Ptr (nullFunPtr, castFunPtr)
+import Foreign.Ptr (FunPtr, nullFunPtr, castFunPtr)
 import System.Posix.DynamicLinker
 import System.Environment (getArgs)
 import System.Exit (exitFailure)
