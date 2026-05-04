@@ -11,32 +11,50 @@
       let
         pkgs = import nixpkgs { inherit system; };
         hsPkgs = pkgs.haskellPackages;
-        hlib = pkgs.haskell.lib.compose;
+        ghc = hsPkgs.ghcWithPackages (p: [ p.unix ]);
 
-        # Shared API package — the ABI contract
-        pluginApi = hsPkgs.callCabal2nix "plugin-api" ./shared {};
+        # Build plugin .so with raw ghc (Cabal foreign-library doesn't export FFI stubs)
+        plugin = pkgs.stdenv.mkDerivation {
+          name = "example-plugin";
+          src = self;
+          buildInputs = [ ghc ];
+          buildPhase = ''
+            ghc -dynamic -shared -fPIC \
+              -ishared/src -iplugin/src \
+              plugin/src/Plugin.hs \
+              -o libplugin.so
+          '';
+          installPhase = ''
+            mkdir -p $out/lib
+            cp libplugin.so $out/lib/
+          '';
+        };
 
-        # Plugin — callCabal2nix doesn't parse foreign-library deps,
-        # so we override to add plugin-api manually
-        pluginBase = hsPkgs.callCabal2nix "example-plugin" ./plugin {};
-        plugin = hlib.addBuildDepend pluginApi pluginBase;
-
-        # Host — depends on shared API
-        host = hsPkgs.callCabal2nix "plugin-host" ./host {
-          plugin-api = pluginApi;
+        # Build host with raw ghc
+        host = pkgs.stdenv.mkDerivation {
+          name = "plugin-host";
+          src = self;
+          buildInputs = [ ghc ];
+          buildPhase = ''
+            ghc -dynamic -rdynamic \
+              -ishared/src -ihost/src \
+              -package unix \
+              host/src/Host.hs \
+              -o host
+          '';
+          installPhase = ''
+            mkdir -p $out/bin
+            cp host $out/bin/
+          '';
         };
       in {
         packages = {
-          inherit pluginApi plugin host;
+          inherit plugin host;
           default = host;
         };
 
         devShells.default = pkgs.mkShell {
-          buildInputs = with pkgs; [
-            hsPkgs.ghc
-            cabal-install
-            binutils
-          ];
+          buildInputs = [ ghc pkgs.binutils ];
         };
       });
 }
