@@ -40,11 +40,11 @@
               -ishared/src -ihost/src \
               -package unix \
               host/src/Host.hs \
-              -o host
+              -o plugin-host
           '';
           installPhase = ''
             mkdir -p $out/bin
-            cp host $out/bin/
+            cp plugin-host $out/bin/
           '';
         };
       in {
